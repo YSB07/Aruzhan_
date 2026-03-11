@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Аружан ұзату - 10 Сәуір 2026</title>
+  
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Tailwind Config -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            'elegant': ['"Playfair Display"', 'serif'],
+            'modern': ['Inter', 'sans-serif'],
+          },
+          animation: {
+            'spin-slow': 'spin 4s linear infinite',
+            'bounce-slow': 'bounce 3s infinite',
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons via CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Firebase SDKs (Compat version for simple HTML usage) -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
+
+  <style>
+    /* 隐藏滚动条但保留滚动功能 */
+    ::-webkit-scrollbar { width: 0px; background: transparent; }
+    html { -ms-overflow-style: none; scrollbar-width: none; scroll-behavior: smooth; }
+    body { background-color: black; display: flex; justify-content: center; color: #262626; -webkit-font-smoothing: antialiased; }
+    .mobile-container { width: 100%; max-w: 448px; background-color: #fafaf9; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); position: relative; overflow-x: hidden; min-height: 100vh; }
+  </style>
+</head>
+<body>
+
+  <!-- ============================================================================
+       FIREBASE БАПТАУЛАРЫ / НАСТРОЙКИ FIREBASE
+       (ВНИМАНИЕ: Замените этот объект на свои реальные ключи из Firebase Console!)
+       ============================================================================ -->
+  <script>
+    const firebaseConfig = {
+      // ↓↓↓ ЗДЕСЬ ВСТАВЬТЕ СВОИ ДАННЫЕ ИЗ FIREBASE ↓↓↓
+      apiKey: "СІЗДІҢ_API_КІЛТІҢІЗ",
+      authDomain: "СІЗДІҢ_ЖОБАҢЫЗ.firebaseapp.com",
+      projectId: "СІЗДІҢ_ЖОБАҢЫЗ",
+      storageBucket: "СІЗДІҢ_ЖОБАҢЫЗ.appspot.com",
+      messagingSenderId: "СІЗДІҢ_ИДЕНТИФИКАТОРЫҢЫЗ",
+      appId: "СІЗДІҢ_APP_ID"
+      // ↑↑↑ ВСТАВЛЯТЬ СЮДА ↑↑↑
+    };
+
+    // 如果没有配置真实环境，使用一个本地模拟对象防止页面崩溃
+    let app, auth, db;
+    try {
+      if(firebaseConfig.apiKey !== "СІЗДІҢ_API_КІЛТІҢІЗ") {
+        app = firebase.initializeApp(firebaseConfig);
+        auth = firebase.auth();
+        db = firebase.firestore();
+      }
+    } catch(e) {
+      console.warn("Firebase конфигурацияланбаған (Не настроен Firebase).");
+    }
+  </script>
+
+  <!-- Админ панель модалы (Жасырын) -->
+  <div id="adminLoginModal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+    <div class="bg-white p-8 rounded-2xl max-w-sm w-full shadow-2xl animate-[pulse_0.2s_ease-in-out]">
+      <div class="flex justify-center mb-6"><i data-lucide="lock" class="w-12 h-12 text-stone-800"></i></div>
+      <h3 class="font-elegant text-2xl text-center mb-2">Құпия сөз</h3>
+      <p class="font-modern text-[13px] text-center text-stone-500 mb-6">Қонақтар тізімін көру үшін пароль енгізіңіз</p>
+      <input type="password" id="adminPasswordInput" placeholder="Пароль..." class="w-full border border-stone-300 rounded-xl p-3 mb-6 text-center tracking-widest outline-none focus:border-stone-800 transition-colors">
+      <div class="flex gap-3">
+        <button onclick="closeAdminLogin()" class="flex-1 py-3 bg-stone-100 hover:bg-stone-200 transition-colors rounded-xl text-stone-700 font-medium text-sm">Жабу</button>
+        <button onclick="submitAdminLogin()" class="flex-1 py-3 bg-[#3a3734] hover:bg-black transition-colors text-white rounded-xl font-medium text-sm">Кіру</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Админ панель экраны (Жасырын) -->
+  <div id="adminDashboard" class="hidden min-h-screen w-full bg-stone-100 p-4 md:p-8 font-modern text-stone-800 absolute inset-0 z-[100] overflow-y-auto">
+    <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden">
+      <div class="bg-[#3a3734] p-6 text-white flex justify-between items-center">
+        <h1 class="font-elegant text-2xl sm:text-3xl">Аружан ұзату - Тізім</h1>
+        <button onclick="closeAdminDashboard()" class="flex items-center gap-2 hover:text-stone-300 transition">
+          <i data-lucide="x" class="w-5 h-5"></i> Жабу
+        </button>
+      </div>
+      <div class="p-4 sm:p-6">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+          <div class="bg-stone-50 p-4 rounded-xl border border-stone-200 text-center shadow-sm">
+            <i data-lucide="users" class="w-6 h-6 mx-auto mb-2 text-stone-500"></i>
+            <p class="text-[11px] sm:text-sm text-stone-500 mb-1">Барлығы</p>
+            <p id="statTotalHeads" class="text-2xl sm:text-3xl font-elegant">0</p>
+          </div>
+          <div class="bg-green-50 p-4 rounded-xl border border-green-100 text-center shadow-sm">
+            <i data-lucide="user" class="w-6 h-6 mx-auto mb-2 text-green-600"></i>
+            <p class="text-[11px] sm:text-sm text-green-700 mb-1">Жалғыз</p>
+            <p id="statSingle" class="text-2xl sm:text-3xl font-elegant text-green-800">0</p>
+          </div>
+          <div class="bg-blue-50 p-4 rounded-xl border border-blue-100 text-center shadow-sm">
+            <i data-lucide="users" class="w-6 h-6 mx-auto mb-2 text-blue-600"></i>
+            <p class="text-[11px] sm:text-sm text-blue-700 mb-1">Жұбымен</p>
+            <p id="statCouple" class="text-2xl sm:text-3xl font-elegant text-blue-800">0</p>
+          </div>
+          <div class="bg-red-50 p-4 rounded-xl border border-red-100 text-center shadow-sm">
+            <i data-lucide="user-x" class="w-6 h-6 mx-auto mb-2 text-red-500"></i>
+            <p class="text-[11px] sm:text-sm text-red-700 mb-1">Келмейді</p>
+            <p id="statNo" class="text-2xl sm:text-3xl font-elegant text-red-800">0</p>
+          </div>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-stone-200">
+          <table class="w-full text-left border-collapse bg-white text-sm">
+            <thead>
+              <tr class="bg-stone-50 border-b border-stone-200">
+                <th class="p-3 sm:p-4 font-medium text-stone-600 whitespace-nowrap">Аты-жөні</th>
+                <th class="p-3 sm:p-4 font-medium text-stone-600 whitespace-nowrap">Жауабы</th>
+                <th class="p-3 sm:p-4 font-medium text-stone-600 whitespace-nowrap">Уақыты</th>
+              </tr>
+            </thead>
+            <tbody id="guestsTableBody">
+              <tr><td colspan="3" class="p-8 text-center text-stone-500 bg-white">Деректер жүктелуде...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- НЕГІЗГІ ШАҚЫРУ БИЛЕТІ / ОСНОВНОЕ ПРИГЛАШЕНИЕ -->
+  <div class="mobile-container" id="mainContainer">
+    
+    <audio loop id="bgAudio" src="https://increasing-green-ovazzngbyu.edgeone.app/Қарақат%20Әбілдина%20-%20Қызға%20тілек.mp3"></audio>
+
+    <!-- 1. БАСТЫ БЕТ (МҰҚАБА) -->
+    <section class="relative h-screen flex flex-col items-center justify-center text-white text-center">
+      <div class="absolute inset-0 bg-cover bg-center bg-no-repeat" style="background-image: url('https://proposed-silver-zwz6qmlgtx.edgeone.app/3b0fa311-1b75-4f49-b818-04802d64e40c.jpeg'); filter: brightness(50%) contrast(105%);"></div>
+      <div class="absolute inset-0 bg-gradient-to-b from-black/40 via-black/20 to-black/60"></div>
+      
+      <div class="relative z-10 w-full px-6 flex flex-col items-center h-full pb-20 pt-32">
+        <h1 class="font-elegant text-6xl mb-2 leading-tight drop-shadow-lg">Аружан</h1>
+        <p class="font-elegant text-2xl tracking-[0.1em] italic mt-3 opacity-95 drop-shadow-md">ұядан ұшқан күн</p>
+        <p class="font-modern text-[13px] tracking-[0.3em] uppercase mt-10 opacity-90 border-t border-b border-white/40 py-2.5 px-4 shadow-sm">10 • 04 • 2026</p>
+
+        <div class="mt-auto mb-16 flex flex-col items-center">
+          <button id="musicBtn" onclick="toggleMusic()" class="relative w-16 h-16 rounded-full border border-white/50 flex items-center justify-center bg-black/30 backdrop-blur-sm transition-all duration-300">
+            <svg id="musicSpin" class="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 100 100">
+              <path id="circlePath" d="M 50, 50 m -35, 0 a 35,35 0 1,1 70,0 a 35,35 0 1,1 -70,0" fill="none" />
+              <text class="text-[10px] fill-white uppercase tracking-widest font-modern opacity-90" style="letter-spacing: 2px;">
+                <textPath href="#circlePath" startOffset="50%" textAnchor="middle">Музыканы қосу үшін • Басыңыз •</textPath>
+              </text>
+            </svg>
+            <i id="playIcon" data-lucide="play" class="w-5 h-5 ml-1"></i>
+            <i id="pauseIcon" data-lucide="pause" class="w-5 h-5 ml-0.5 hidden"></i>
+          </button>
+        </div>
+
+        <div class="absolute bottom-8 animate-bounce-slow opacity-80">
+          <i data-lucide="chevron-down" class="w-8 h-8 font-light"></i>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. ШАҚЫРУ МӘТІНІ -->
+    <section class="relative py-24 px-6 text-center text-white min-h-[85vh] flex flex-col justify-center shadow-inner">
+      <div class="absolute inset-0 bg-cover bg-center bg-no-repeat" style="background-image: url('https://great-beige-rc1iejlawd.edgeone.app/0e3c8da9-61fa-456f-8e48-74cfae1117f0.jpeg'); filter: brightness(45%) contrast(110%);"></div>
+      <div class="absolute inset-0 bg-black/50"></div> 
+
+      <div class="relative z-10 space-y-8 px-2">
+        <span class="text-4xl mb-2 block drop-shadow-md opacity-90">🌸</span>
+        <h2 class="font-elegant text-[28px] mb-4 leading-snug drop-shadow-lg text-white">Құрметті ағайын-туыс, <br/>құда-жекжат, дос-жаран!</h2>
+        <div class="w-12 h-px bg-white/40 mx-auto my-6"></div>
+        <p class="font-modern text-[15px] font-light leading-loose text-white/95 drop-shadow-md">
+          Сіздерді аяулы қызымыз <span class="font-medium text-white tracking-wide">Аружанның қыз ұзату тойына</span> арналған ақ дастарханымыздың қадірлі қонағы болуға шақырамыз.
+        </p>
+        <p class="font-modern text-[15px] font-light leading-loose text-white/95 drop-shadow-md">
+          Бойжеткен қызымызды ақ босағадан аттандырып, жаңа өмірге қадам басар қуанышты сәтімізді бірге бөлісіп, ақ тілектеріңізді арнауға келіңіздер.
+        </p>
+        <span class="text-3xl mt-8 block drop-shadow-md opacity-90">🤍</span>
+      </div>
+    </section>
+
+    <!-- 3. УАҚЫТ ПЕН МЕКЕН-ЖАЙ -->
+    <section class="relative py-20 px-6 border-t border-stone-200 shadow-[0_-10px_20px_rgba(0,0,0,0.05)] z-20">
+      <div class="absolute inset-0 bg-cover bg-center bg-no-repeat" style="background-image: url('https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&q=80&w=1080'); filter: grayscale(30%);"></div>
+      <div class="absolute inset-0 bg-[#faf9f8]/85 backdrop-blur-[2px]"></div>
+
+      <div class="relative z-10 space-y-16">
+        <div class="flex flex-col items-center text-center">
+          <div class="w-14 h-14 rounded-full bg-white/80 shadow-sm border border-stone-100 flex items-center justify-center mb-5 text-stone-700 backdrop-blur-sm">
+            <i data-lucide="calendar-heart" class="w-6 h-6 stroke-[1.5]"></i>
+          </div>
+          <h3 class="font-modern font-medium text-[11px] tracking-[0.2em] uppercase mb-3 text-stone-500">Күні мен Уақыты</h3>
+          <p class="font-elegant text-[32px] mb-2 text-stone-800">10 Сәуір, 2026</p>
+          <div class="flex items-center justify-center gap-2 text-stone-600 text-[14px] mt-2 font-modern bg-stone-800/5 px-4 py-2 rounded-full border border-stone-800/10">
+            <i data-lucide="clock" class="w-4 h-4"></i>
+            <span>Сағат: 18:00</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-center text-center">
+          <div class="w-14 h-14 rounded-full bg-white/80 shadow-sm border border-stone-100 flex items-center justify-center mb-5 text-stone-700 backdrop-blur-sm">
+            <i data-lucide="map-pin" class="w-6 h-6 stroke-[1.5]"></i>
+          </div>
+          <h3 class="font-modern font-medium text-[11px] tracking-[0.2em] uppercase mb-4 text-stone-500">Мекен-жайы</h3>
+          <p class="font-elegant text-[28px] mb-2 text-stone-800 drop-shadow-sm">Baiterek</p>
+          <p class="font-modern text-[12px] tracking-widest uppercase text-stone-500 mb-4">Grand Hall</p>
+          <p class="font-modern text-[14px] font-medium text-stone-700 leading-relaxed max-w-[280px]">
+            Түлкібас ауданы,<br/>Т.Рысқұлов ауылы,<br/>
+            <span class="font-semibold text-stone-900 mt-1 block">Т.Рысқұлов көшесі 149</span>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. КЕРІ САНАҚ ТАЙМЕРІ -->
+    <section class="py-20 px-6 text-center bg-[#181817] text-stone-100 relative">
+      <div class="absolute inset-0 opacity-5" style="background-image: url('data:image/svg+xml,%3Csvg width=\'60\' height=\'60\' viewBox=\'0 0 60 60\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cg fill=\'none\' fill-rule=\'evenodd\'%3E%3Cg fill=\'%23ffffff\' fill-opacity=\'1\'%3E%3Cpath d=\'M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z\'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E');"></div>
+      
+      <div class="relative z-10">
+        <h2 class="font-elegant text-3xl mb-12 text-stone-300">Тойға дейін қалды:</h2>
+        <div class="flex justify-center gap-4 sm:gap-6">
+          <div class="flex flex-col items-center w-16">
+            <span id="t-days" class="font-elegant text-[44px] mb-2">0</span>
+            <span class="font-modern text-[10px] text-stone-500 uppercase tracking-[0.2em]">Күн</span>
+          </div>
+          <span class="font-elegant text-3xl opacity-20 mt-2">:</span>
+          <div class="flex flex-col items-center w-16">
+            <span id="t-hours" class="font-elegant text-[44px] mb-2">0</span>
+            <span class="font-modern text-[10px] text-stone-500 uppercase tracking-[0.2em]">Сағат</span>
+          </div>
+          <span class="font-elegant text-3xl opacity-20 mt-2">:</span>
+          <div class="flex flex-col items-center w-16">
+            <span id="t-minutes" class="font-elegant text-[44px] mb-2">0</span>
+            <span class="font-modern text-[10px] text-stone-500 uppercase tracking-[0.2em]">Минут</span>
+          </div>
+          <span class="font-elegant text-3xl opacity-20 mt-2">:</span>
+          <div class="flex flex-col items-center w-16">
+            <span id="t-seconds" class="font-elegant text-[44px] mb-2">0</span>
+            <span class="font-modern text-[10px] text-stone-500 uppercase tracking-[0.2em]">Секунд</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. САУАЛНАМА (RSVP) -->
+    <section class="py-24 px-8 bg-white relative z-20">
+      <div class="text-center mb-12">
+        <h2 class="font-elegant text-[32px] mb-4 tracking-widest uppercase text-stone-800">Сауалнама</h2>
+        <p class="font-modern text-[15px] font-light text-stone-700 mb-2">Қатысатыныңызды растауыңызды сұраймыз!</p>
+        <p class="font-modern text-[12px] text-stone-400">Жауабыңызды 01.04.2026 дейін күтеміз:</p>
+      </div>
+
+      <!-- Табысты хабарлама / Успешное сообщение (Жасырын) -->
+      <div id="rsvpSuccess" class="hidden bg-stone-50 p-10 text-center rounded-2xl border border-stone-100 shadow-sm animate-[pulse_0.2s_ease-in-out]">
+        <i data-lucide="heart" class="w-10 h-10 mx-auto mb-5 text-[#3a3734] fill-[#3a3734]"></i>
+        <h3 class="font-elegant text-3xl mb-3 text-stone-800">Көп рахмет!</h3>
+        <p class="text-stone-500 font-modern font-light text-[15px] leading-relaxed">Жауабыңыз қабылданды,<br/>сізді асыға күтеміз.</p>
+      </div>
+
+      <!-- Форма / Форма -->
+      <form id="rsvpForm" class="space-y-8 font-modern text-sm text-left">
+        <div>
+          <label class="block text-stone-800 mb-3 font-medium text-[13px]">Аты-жөніңіз (егер жұбыңызбен келсеңіз, есімдеріңізді жазыңыз)</label>
+          <input type="text" id="guestName" placeholder="Аты-жөніңізді жазыңыз..." required class="w-full bg-stone-50/50 border border-stone-200 rounded-xl py-4 px-5 focus:outline-none focus:border-stone-400 focus:bg-white transition-all text-stone-800 text-[14px]">
+        </div>
+
+        <div class="space-y-4 pt-2">
+          <p class="text-stone-800 mb-5 font-medium text-[13px]">Тойға қатысуыңыз</p>
+          
+          <label class="flex items-center gap-4 cursor-pointer group">
+            <div class="relative flex items-center justify-center">
+              <input type="radio" name="attendance" value="yes_single" required class="peer appearance-none w-5 h-5 border border-stone-300 rounded-full checked:border-[#3a3734] transition-all cursor-pointer">
+              <div class="absolute w-2.5 h-2.5 rounded-full bg-[#3a3734] opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none"></div>
+            </div>
+            <span class="text-stone-600 text-[14px] font-light group-hover:text-black transition-colors select-none">Қуана-қуана келемін! (Жалғыз)</span>
+          </label>
+          
+          <label class="flex items-center gap-4 cursor-pointer group">
+            <div class="relative flex items-center justify-center">
+              <input type="radio" name="attendance" value="yes_couple" required class="peer appearance-none w-5 h-5 border border-stone-300 rounded-full checked:border-[#3a3734] transition-all cursor-pointer">
+              <div class="absolute w-2.5 h-2.5 rounded-full bg-[#3a3734] opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none"></div>
+            </div>
+            <span class="text-stone-600 text-[14px] font-light group-hover:text-black transition-colors select-none">Жұбыммен келемін (2 адам)</span>
+          </label>
+
+          <label class="flex items-center gap-4 cursor-pointer group">
+            <div class="relative flex items-center justify-center">
+              <input type="radio" name="attendance" value="no" required class="peer appearance-none w-5 h-5 border border-stone-300 rounded-full checked:border-[#3a3734] transition-all cursor-pointer">
+              <div class="absolute w-2.5 h-2.5 rounded-full bg-[#3a3734] opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none"></div>
+            </div>
+            <span class="text-stone-600 text-[14px] font-light group-hover:text-black transition-colors select-none">Өкінішке орай, келе алмаймын</span>
+          </label>
+        </div>
+
+        <button type="submit" id="submitBtn" class="w-full bg-[#3a3734] text-white py-4 mt-6 rounded-xl font-medium text-[14px] hover:bg-black transition-all shadow-md active:scale-[0.98] flex justify-center items-center gap-2">
+          <span id="btnText">Жіберу</span> <i id="btnIcon" data-lucide="send" class="w-4 h-4"></i>
+        </button>
+      </form>
+    </section>
+
+    <!-- Подвал / Құпия админ кіру нүктесі -->
+    <footer id="footerTrigger" class="py-8 text-center bg-[#181817] text-stone-500 text-[9px] font-modern uppercase tracking-widest border-t border-white/5 cursor-pointer select-none hover:text-stone-400 transition-colors">
+      <p>Created for Aruzhan's Uzatu</p>
+    </footer>
+
+  </div>
+
+  <!-- Javascript Логикасы -->
+  <script>
+    // 1. Инициализация иконок
+    lucide.createIcons();
+
+    // 2. Таймер логикасы
+    const eventDate = new Date('2026-04-10T18:00:00').getTime();
+    setInterval(function() {
+      const now = new Date().getTime();
+      const distance = eventDate - now;
+      if (distance < 0) return;
+      document.getElementById("t-days").innerText = Math.floor(distance / (1000 * 60 * 60 * 24));
+      document.getElementById("t-hours").innerText = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      document.getElementById("t-minutes").innerText = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+      document.getElementById("t-seconds").innerText = Math.floor((distance % (1000 * 60)) / 1000);
+    }, 1000);
+
+    // 3. Музыка логикасы
+    let isPlaying = false;
+    const audio = document.getElementById("bgAudio");
+    function toggleMusic() {
+      if (isPlaying) {
+        audio.pause();
+        document.getElementById("musicBtn").classList.remove("border-white/90", "scale-105", "shadow-[0_0_15px_rgba(255,255,255,0.3)]");
+        document.getElementById("musicSpin").classList.remove("animate-spin-slow");
+        document.getElementById("playIcon").classList.remove("hidden");
+        document.getElementById("pauseIcon").classList.add("hidden");
+      } else {
+        audio.play().catch(e => console.log("Музыка қатесі:", e));
+        document.getElementById("musicBtn").classList.add("border-white/90", "scale-105", "shadow-[0_0_15px_rgba(255,255,255,0.3)]");
+        document.getElementById("musicSpin").classList.add("animate-spin-slow");
+        document.getElementById("playIcon").classList.add("hidden");
+        document.getElementById("pauseIcon").classList.remove("hidden");
+      }
+      isPlaying = !isPlaying;
+    }
+
+    // 4. Firebase RSVP Жіберу логикасы (Егер бапталған болса)
+    const rsvpForm = document.getElementById('rsvpForm');
+    let currentUser = null;
+    
+    if(auth) {
+      auth.signInAnonymously().catch(e => console.error("Firebase Auth қатесі:", e));
+      auth.onAuthStateChanged(user => { currentUser = user; });
+    }
+
+    rsvpForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+      const name = document.getElementById('guestName').value.trim();
+      const attendance = document.querySelector('input[name="attendance"]:checked').value;
+      const submitBtn = document.getElementById('submitBtn');
+
+      if(!name || !attendance) return;
+
+      submitBtn.disabled = true;
+      document.getElementById('btnText').innerText = "Жіберілуде...";
+      submitBtn.classList.add('opacity-70', 'cursor-not-allowed');
+
+      if (db && currentUser) {
+        // Firebase-ке сақтау
+        db.collection("guests_aruzhan").add({
+          name: name,
+          status: attendance,
+          timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+          userId: currentUser.uid
+        }).then(() => {
+          showSuccess();
+        }).catch((error) => {
+          alert("Қате кетті. Қайта көріңізші.");
+          resetBtn();
+        });
+      } else {
+        // Егер Firebase бапталмаған болса, жай ғана визуалды түрде көрсету (тест үшін)
+        setTimeout(showSuccess, 1000);
+      }
+    });
+
+    function showSuccess() {
+      rsvpForm.classList.add('hidden');
+      document.getElementById('rsvpSuccess').classList.remove('hidden');
+    }
+    function resetBtn() {
+      const submitBtn = document.getElementById('submitBtn');
+      submitBtn.disabled = false;
+      document.getElementById('btnText').innerText = "Жіберу";
+      submitBtn.classList.remove('opacity-70', 'cursor-not-allowed');
+    }
+
+    // 5. Құпия Админ логикасы (5 рет басу)
+    let secretClickCount = 0;
+    document.getElementById('footerTrigger').addEventListener('click', function() {
+      secretClickCount++;
+      if(secretClickCount === 5) {
+        document.getElementById('adminLoginModal').classList.remove('hidden');
+        secretClickCount = 0;
+      }
+      setTimeout(() => { secretClickCount = 0; }, 2000);
+    });
+
+    function closeAdminLogin() {
+      document.getElementById('adminLoginModal').classList.add('hidden');
+      document.getElementById('adminPasswordInput').value = '';
+    }
+
+    function submitAdminLogin() {
+      const pwd = document.getElementById('adminPasswordInput').value;
+      if(pwd === '260426') {
+        closeAdminLogin();
+        document.getElementById('mainContainer').classList.add('hidden');
+        document.getElementById('adminDashboard').classList.remove('hidden');
+        loadAdminData(); // Деректерді жүктеу
+      } else {
+        alert("Құпия сөз қате / Неверный пароль");
+      }
+    }
+
+    function closeAdminDashboard() {
+      document.getElementById('adminDashboard').classList.add('hidden');
+      document.getElementById('mainContainer').classList.remove('hidden');
+    }
+
+    // 6. Админ панельге Firebase-тен деректерді жүктеу
+    function loadAdminData() {
+      if(!db) {
+        document.getElementById('guestsTableBody').innerHTML = '<tr><td colspan="3" class="p-8 text-center text-stone-500">Firebase бапталмаған. (Деректер қоры қосылмаған)</td></tr>';
+        return;
+      }
+
+      db.collection("guests_aruzhan").orderBy("timestamp", "desc").onSnapshot((snapshot) => {
+        let total = 0, single = 0, couple = 0, no = 0;
+        let html = '';
+
+        if(snapshot.empty) {
+          html = '<tr><td colspan="3" class="p-8 text-center text-stone-500">Әзірге ешкім жауап бермеді.</td></tr>';
+        } else {
+          snapshot.forEach((doc) => {
+            const data = doc.data();
+            total++;
+            
+            let statusBadge = '';
+            if(data.status === 'yes_single') {
+              single++;
+              statusBadge = '<span class="inline-block px-3 py-1 bg-green-100 text-green-800 rounded-full text-[12px]">Жалғыз келеді</span>';
+            } else if(data.status === 'yes_couple') {
+              couple++;
+              statusBadge = '<span class="inline-block px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-[12px]">Жұбымен (2 адам)</span>';
+            } else if(data.status === 'no') {
+              no++;
+              statusBadge = '<span class="inline-block px-3 py-1 bg-red-100 text-red-800 rounded-full text-[12px]">Келе алмайды</span>';
+            }
+
+            const timeString = data.timestamp ? data.timestamp.toDate().toLocaleString('kk-KZ') : 'Қазір';
+
+            html += `
+              <tr class="border-b border-stone-100 hover:bg-stone-50 transition-colors">
+                <td class="p-3 sm:p-4 font-medium text-stone-800 whitespace-nowrap">${data.name}</td>
+                <td class="p-3 sm:p-4 whitespace-nowrap">${statusBadge}</td>
+                <td class="p-3 sm:p-4 text-xs sm:text-sm text-stone-500 whitespace-nowrap">${timeString}</td>
+              </tr>
+            `;
+          });
+        }
+
+        // Статистиканы жаңарту
+        document.getElementById('statTotalHeads').innerText = single + (couple * 2);
+        document.getElementById('statSingle').innerText = single;
+        document.getElementById('statCouple').innerText = couple;
+        document.getElementById('statNo').innerText = no;
+        
+        // Кестені жаңарту
+        document.getElementById('guestsTableBody').innerHTML = html;
+      }, (error) => {
+        console.error("Firebase қатесі:", error);
+        document.getElementById('guestsTableBody').innerHTML = '<tr><td colspan="3" class="p-8 text-center text-red-500">Деректерді жүктеу кезінде қате кетті. Бұл Firebase индекстеу қатесі болуы мүмкін. Консольді тексеріңіз.</td></tr>';
+      });
+    }
+  </script>
+</body>
+</html>
